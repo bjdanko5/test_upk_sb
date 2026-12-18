@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Виртуальное окружение
+.venv/
+venv/
+
+# Секреты
+.env
+
+# Артефакты
+*.png
+qr_*.txt
+dist/
+build/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
