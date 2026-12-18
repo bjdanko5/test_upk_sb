@@ -52,11 +52,18 @@ class SberClient:
         order_number: str | None = None,
         description: str = "Оплата заказа",
         payment_service_ids: list[str] | None = None,
+        extra_json_params: dict | None = None,
+        session_timeout_secs: int | None = None,
     ) -> dict:
         """Регистрирует заказ на оплату по СБП/УПК. Возвращает ответ шлюза.
 
         Успешный ответ содержит orderId и externalParams.sbpPayload —
         универсальную платёжную ссылку для формирования QR-кода.
+
+        extra_json_params — произвольные дополнительные параметры (лицевой счёт,
+        период, адрес и т.п.): они уходят в jsonParams и возвращаются в ответе
+        статуса заказа в merchantOrderParams.
+        session_timeout_secs — срок жизни заказа в секундах (для СБП ≤ 90 дней).
         """
         json_params: dict = {
             "qrType": "DYNAMIC_QR_SBP",
@@ -64,6 +71,8 @@ class SberClient:
         }
         if payment_service_ids:
             json_params["nspk.paymentServiceIdList"] = payment_service_ids
+        if extra_json_params:
+            json_params.update(extra_json_params)
 
         payload = {
             "userName": self.username,
@@ -75,6 +84,8 @@ class SberClient:
             "description": description,
             "jsonParams": json_params,
         }
+        if session_timeout_secs is not None:
+            payload["sessionTimeoutSecs"] = session_timeout_secs
         data = self._post(REGISTER_PATH, payload)
         error_code = str(data.get("errorCode", ""))
         if error_code != OK_CODE:

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -37,19 +38,55 @@ def main() -> int:
     parser.add_argument("--no-qr", action="store_true", help="не сохранять PNG QR-кода")
     parser.add_argument("--poll", type=int, default=0, metavar="СЕК",
                         help="опрашивать статус заказа каждые N секунд")
+    parser.add_argument("--payment-json", metavar="ФАЙЛ",
+                        help="JSON с платёжными данными формата интеграции ЖКУ "
+                             "(requestId, retailer, amount, qrTtl, persAcctIvc, persAcctGis, "
+                             "period, paymentPurpose, payerAddress, serviceCode, redirectUrl)")
     args = parser.parse_args()
 
     settings = Settings.from_env()
     client = SberClient(settings.base_url, settings.username, settings.password,
                         ca_bundle=settings.ca_bundle)
 
+    # Платёжные данные (формат интеграции другого банка) -> параметры register.do:
+    #   amount -> amount; qrTtl -> sessionTimeoutSecs; redirectUrl -> returnUrl;
+    #   paymentPurpose -> description; остальные ключи -> jsonParams
+    #   (возвращаются в merchantOrderParams статуса заказа).
+    payment: dict = {}
+    if args.payment_json:
+        try:
+            with open(args.payment_json, encoding="utf-8") as fh:
+                payment = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"Не удалось прочитать --payment-json: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(payment, dict):
+            print("--payment-json: ожидался JSON-объект", file=sys.stderr)
+            return 2
+
+    amount = args.amount
+    if amount is None and payment.get("amount") is not None:
+        amount = int(payment["amount"])
+    if amount is None:
+        amount = settings.amount
+    return_url = str(payment.get("redirectUrl") or settings.return_url)
+    description = str(payment.get("paymentPurpose") or args.description)
+    session_timeout = int(payment["qrTtl"]) if payment.get("qrTtl") is not None else None
+    extra_params = {
+        key: str(value)
+        for key, value in payment.items()
+        if key not in ("amount", "qrTtl", "redirectUrl", "paymentPurpose")
+    }
+
     try:
         response = client.register_sbp_qr(
-            amount=args.amount if args.amount is not None else settings.amount,
-            return_url=settings.return_url,
+            amount=amount,
+            return_url=return_url,
             order_number=args.order_number,
-            description=args.description,
+            description=description,
             payment_service_ids=settings.payment_service_ids or None,
+            extra_json_params=extra_params or None,
+            session_timeout_secs=session_timeout,
         )
     except SberGatewayError as exc:
         print(f"Ошибка регистрации заказа: {exc}", file=sys.stderr)

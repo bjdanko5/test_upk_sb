@@ -36,16 +36,48 @@ cp .env.example .env   # заполнить SB_USERNAME / SB_PASSWORD
 .venv/bin/python main.py --amount 50000  # 500.00 ₽
 .venv/bin/python main.py --no-qr         # только ссылка
 .venv/bin/python main.py --poll 15       # опрос статуса заказа
+.venv/bin/python main.py --payment-json payment.json  # платёжные данные ЖКУ
 ```
 
 Вывод: `orderId`, QR-ссылка и файл `qr_<id>.png`.
+
+## Платёжные данные (--payment-json)
+
+JSON-файл в формате интеграции платёжных данных (как для другого банка):
+
+```json
+{
+  "requestId": "1081135",
+  "retailer": "1000000575",
+  "amount": 1900,
+  "qrTtl": 129600,
+  "persAcctIvc": "853000000008168",
+  "persAcctGis": "000000000000000000",
+  "period": "112026",
+  "paymentPurpose": "112026;853000000008168",
+  "payerAddress": "347895, Ростовская обл., ...",
+  "serviceCode": "52210230",
+  "redirectUrl": "https://rostov-zkh.ru/..."
+}
+```
+
+Маппинг в API ПШ `register.do`:
+
+| Поле JSON          | Параметр ПШ                                                        |
+|--------------------|--------------------------------------------------------------------|
+| `amount`           | `amount` (копейки; приоритет у `--amount`)                         |
+| `qrTtl`            | `sessionTimeoutSecs` — срок жизни заказа (для СБП ≤ 90 дней)       |
+| `redirectUrl`      | `returnUrl`                                                        |
+| `paymentPurpose`   | `description`                                                      |
+| остальные ключи    | `jsonParams` — возвращаются в `merchantOrderParams` статуса заказа  |
 
 ## Конфигурация (.env)
 
 | Переменная                 | Назначение                                        |
 |----------------------------|---------------------------------------------------|
-| `SB_USERNAME` / `SB_PASSWORD` | учётные данные тестовой среды                  |
-| `SB_BASE_URL`              | шлюз (по умолчанию `https://ecomtest.sberbank.ru`) |
+| `SB_USERNAME` / `SB_PASSWORD` | учётные данные мерчанта                        |
+| `SB_BASE_URL`              | шлюз: тест `https://ecomtest.sberbank.ru`, боевая среда `https://epay.sberbank.ru` |
 | `SB_AMOUNT`                | сумма в копейках (по умолчанию 19900 = 199 ₽)     |
 | `SB_RETURN_URL`            | адрес возврата после оплаты                       |
 | `SB_PAYMENT_SERVICE_IDS`   | `PS0000000001` — СБП, `PS0000000002` — ЦР; пусто — все доступные |
+| `SB_CA_BUNDLE`             | CA-бандл для TLS (по умолчанию `certs/russian_trusted_root_ca.pem` — корень УЦ Минцифры, которым подписан сертификат ПШ) |
