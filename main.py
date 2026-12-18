@@ -24,7 +24,8 @@ def make_qr_image(link: str, out_path: Path) -> Path:
     qr = qrcode.QRCode(border=2, box_size=8)
     qr.add_data(link)
     qr.make(fit=True)
-    qr.make_image(fill_color="black", back_color="white").save(out_path)
+    with out_path.open("wb") as fh:
+        qr.make_image(fill_color="black", back_color="white").save(fh)
     return out_path
 
 
@@ -39,7 +40,8 @@ def main() -> int:
     args = parser.parse_args()
 
     settings = Settings.from_env()
-    client = SberClient(settings.base_url, settings.username, settings.password)
+    client = SberClient(settings.base_url, settings.username, settings.password,
+                        ca_bundle=settings.ca_bundle)
 
     try:
         response = client.register_sbp_qr(
@@ -58,6 +60,9 @@ def main() -> int:
     link = SberClient.extract_qr_link(response)
 
     print(f"orderId:   {order_id}")
+    if not order_id:
+        print("Внимание: в ответе шлюза нет orderId.", file=sys.stderr)
+        return 2
     if not link:
         print("Внимание: externalParams.sbpPayload не вернулся — "
               "проверьте разрешения мерчанта на СБП/УПК.", file=sys.stderr)

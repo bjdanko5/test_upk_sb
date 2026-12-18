@@ -25,12 +25,15 @@ class SberGatewayError(RuntimeError):
 
 
 class SberClient:
-    def __init__(self, base_url: str, username: str, password: str, timeout: int = 30):
+    def __init__(self, base_url: str, username: str, password: str, timeout: int = 30,
+                 ca_bundle: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.username = username
         self.password = password
         self.timeout = timeout
         self.session = requests.Session()
+        # CA-бандл для проверки TLS (корень УЦ Минцифры для ecomtest)
+        self.session.verify = ca_bundle if ca_bundle else True
 
     def _post(self, path: str, payload: dict) -> dict:
         resp = self.session.post(
@@ -67,7 +70,7 @@ class SberClient:
             "password": self.password,
             "orderNumber": order_number or uuid.uuid4().hex,
             "amount": amount,
-            "currency": "RUB",
+            "currency": "643",  # ISO-4217 цифровой код RUB (pattern ^\d{3}$)
             "returnUrl": return_url,
             "description": description,
             "jsonParams": json_params,

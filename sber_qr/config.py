@@ -3,8 +3,15 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dotenv import load_dotenv
+
+# Корень УЦ Минцифры России (Russian Trusted Root CA), которым подписан
+# сертификат ecomtest.sberbank.ru. В системном сторе Linux его нет, а
+# requests использует бандл certifi — поэтому bundlim сертификат в репозиторий.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CA_BUNDLE = PROJECT_ROOT / "certs" / "russian_trusted_root_ca.pem"
 
 
 @dataclass
@@ -15,6 +22,7 @@ class Settings:
     amount: int = 19900  # копейки
     return_url: str = "https://testmerchant.ru/return"
     payment_service_ids: list[str] = field(default_factory=list)
+    ca_bundle: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -27,6 +35,16 @@ class Settings:
             )
         ids_raw = os.getenv("SB_PAYMENT_SERVICE_IDS", "").strip()
         ids = [i.strip() for i in ids_raw.split(",") if i.strip()] if ids_raw else []
+        ca_raw = os.getenv("SB_CA_BUNDLE", "").strip()
+        if ca_raw:
+            ca_path = Path(ca_raw)
+            if not ca_path.is_absolute():
+                ca_path = PROJECT_ROOT / ca_path
+            ca_bundle = str(ca_path) if ca_path.exists() else None
+        elif DEFAULT_CA_BUNDLE.exists():
+            ca_bundle = str(DEFAULT_CA_BUNDLE)
+        else:
+            ca_bundle = None
         return cls(
             username=username,
             password=password,
@@ -34,4 +52,5 @@ class Settings:
             amount=int(os.getenv("SB_AMOUNT", "19900")),
             return_url=os.getenv("SB_RETURN_URL", "https://testmerchant.ru/return"),
             payment_service_ids=ids,
+            ca_bundle=ca_bundle,
         )
