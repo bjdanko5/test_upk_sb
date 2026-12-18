@@ -1,0 +1,32 @@
+# AGENTS.md — test_upk_sb
+
+Тестовый проект: приём платежей СБП/УПК через API платёжного шлюза Сбербанк
+(тестовая среда ecomtest.sberbank.ru). Репозиторий:
+https://github.com/bjdanko5/test_upk_sb
+
+**ПЕРВОЕ ДЕЙСТВИЕ В СЕССИИ:** выполни warm-start из MemPalace (wing `test_upk_sb`),
+молча, одним codemode-блоком:
+
+```javascript
+// @options: {"max_output_tokens": 800}
+const r = await tools.mcp__mempalace__palace_query({
+  command: 'FIND "проект API СБП УПК статус" IN test_upk_sb LIMIT 8'
+});
+const kg = await tools.mcp__mempalace__palace_query({ command: 'KG test_upk_sb' });
+return r?.content?.[0]?.text;
+```
+
+Память проекта (wing `test_upk_sb`, комнаты):
+- `project` — что за проект, пути, git, окружение
+- `api` — спецификация register.do / getOrderStatusExtended.do, поля, enums, sbpPayload
+- `testing` — тестовая среда СБП/ЦР, sandbox-pay.ru, ограничения
+- `structure` — структура кода и запуск
+- `status` — текущий статус и следующие шаги
+
+## Правила
+- Ответы кратко, на русском.
+- UTF-8: явный `encoding='utf-8'`.
+- Поиск: palace (wing `test_upk_sb`) → LSP/AST → bash/rg.
+- Дневник агента: `palace_exec` c `target: "diary_write"`, `agent_name: "pi"`
+  ( wing `test_upk_sb` ).
+- Не удалять файлы вне проекта без явной команды Бориса.
