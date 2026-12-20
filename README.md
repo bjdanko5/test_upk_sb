@@ -6,6 +6,9 @@
 Документация: <https://ecomtest.sberbank.ru/doc>
 (OpenAPI-спецификация: <https://ecomtest.sberbank.ru/yaml/ecom.yaml>)
 
+Итоговый поток для СБ (Сбербанк) — интеграция с `sbp_mq` и 1С:
+[docs/sberbank_flow.md](docs/sberbank_flow.md).
+
 ## Сценарий
 
 1. `POST /ecomm/gw/partner/api/v1/register.do` с блоком

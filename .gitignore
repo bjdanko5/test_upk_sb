@@ -21,3 +21,5 @@ build/
 .idea/
 .vscode/
 .DS_Store
+# Индексы инструментов
+.asgrep/

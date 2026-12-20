@@ -30,3 +30,8 @@ return r?.content?.[0]?.text;
 - Дневник агента: `palace_exec` c `target: "diary_write"`, `agent_name: "pi"`
   ( wing `test_upk_sb` ).
 - Не удалять файлы вне проекта без явной команды Бориса.
+- Если модель задана кастом-провайдером в `~/.pi/agent/models.json` и сервер
+  поддерживает картинки (проверка: `GET /v1/models` → `architecture.input_modalities`
+  содержит `image`), добавь в запись модели `"input": ["text", "image"]`.
+  Без этого pi заменяет вложения заглушкой `(image omitted: model does not support images)`
+  и модель картинки не видит. После правки — перезагрузить окно VS Code / новую сессию.
