@@ -22,6 +22,7 @@ class Settings:
     amount: int = 19900  # копейки
     return_url: str = "https://testmerchant.ru/return"
     payment_service_ids: list[str] = field(default_factory=list)
+    merchant_login: str = ""  # логин дочернего мерчанта СБ по умолчанию (для стенда) → merchantLogin
     ca_bundle: str | None = None
 
     @classmethod
@@ -35,6 +36,7 @@ class Settings:
             )
         ids_raw = os.getenv("SB_PAYMENT_SERVICE_IDS", "").strip()
         ids = [i.strip() for i in ids_raw.split(",") if i.strip()] if ids_raw else []
+        merchant_login = os.getenv("SB_MERCHANT_LOGIN", "").strip()
         ca_raw = os.getenv("SB_CA_BUNDLE", "").strip()
         if ca_raw:
             ca_path = Path(ca_raw)
@@ -52,5 +54,6 @@ class Settings:
             amount=int(os.getenv("SB_AMOUNT", "19900")),
             return_url=os.getenv("SB_RETURN_URL", "https://testmerchant.ru/return"),
             payment_service_ids=ids,
+            merchant_login=merchant_login,
             ca_bundle=ca_bundle,
         )

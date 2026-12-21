@@ -29,20 +29,27 @@
 | Исходное поле | Поле СБ ПШ |
 |---|---|
 | `amount` | `amount` (копейки) |
-| `qrTtl` | `sessionTimeoutSecs` (СБП ≤ 90 дней) |
+| `qrTtl` (мин) | `sessionTimeoutSecs` (сек, ×60): 129600 мин = 90 дней = 7 776 000 сек — максимум для СБП |
 | `redirectUrl` | `returnUrl` (только редирект после оплаты) |
 | `paymentPurpose` | `description` |
-| `requestId`, `retailer`, `persAcctIvc`, `persAcctGis`, `period`, `payerAddress`, `serviceCode` | `jsonParams` → возвращаются в `merchantOrderParams` ответа |
+| `requestId` | `orderNumber` — номер заказа в системе Партнёра (возвращается в callback и `getOrderStatusExtended`; сопоставление с регистром «СбпЗапрос»/выпиской) + дублируется в `jsonParams` |
+| `retailer` (точка продаж) | `merchantLogin` — логин **дочернего** мерчанта СБ, за который проходит платёж. Схема: авторизация под родительским `userName`/паролем (`P_6167208511` + пароль), дочерний мерчант передаётся в `merchantLogin` (у дочерних логин = `IVC_<ТИД YouMoney>`; таблица 18 мерчантов: MemPalace wing `test_upk_sb` / room `merchants`). 1С передаёт логин напрямую в `retailer` (pass-through, lookup не нужен) |
+| `persAcctIvc`, `persAcctGis`, `period`, `payerAddress`, `serviceCode` | `jsonParams` → возвращаются в `merchantOrderParams` ответа |
 
 Расхождение смыслов: у СБ `returnUrl` — редирект; уведомление о смене статуса — отдельный
 механизм. У Центринвеста `callbackURL` — наш URL после оплаты (ведёт на страницу ввода
 показаний), а реальный коллбэк Центринвеста отдаёт QR-коды пакетом.
+
+Терминология СБ: «Наименование мерчанта» в таблице мерчантов = «Код услуги СБ» («Код СБ»)
+в нашей терминологии — соответствует полю `serviceCode` платежа; каждый мерчант
+идентифицируется кодом услуги (таблица: MemPalace wing `test_upk_sb` / room `merchants`).
 
 ### 3. Вызов register.do (стенд проверен в test_upk_sb)
 
 ```
 POST https://epay.sberbank.ru/ecomm/gw/partner/api/v1/register.do
 { userName, password, orderNumber, amount, returnUrl, currency: "643",
+  merchantLogin,  // логин дочернего мерчанта (точка продаж из retailer)
   jsonParams: { qrType: "DYNAMIC_QR_SBP", sbp.scenario: "C2B", ...поля ЖКУ } }
 ```
 

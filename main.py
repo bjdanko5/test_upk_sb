@@ -33,7 +33,7 @@ def make_qr_image(link: str, out_path: Path) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description="QR СБП/УПК через шлюз Сбербанк (ecomtest)")
     parser.add_argument("--amount", type=int, default=None, help="сумма в копейках")
-    parser.add_argument("--order-number", help="номер заказа в системе партнёра")
+    parser.add_argument("--order-number", help="номер заказа в системе партнёра (по умолчанию — requestId из --payment-json)")
     parser.add_argument("--description", default="Оплата заказа")
     parser.add_argument("--no-qr", action="store_true", help="не сохранять PNG QR-кода")
     parser.add_argument("--poll", type=int, default=0, metavar="СЕК",
@@ -50,7 +50,8 @@ def main() -> int:
 
     # Платёжные данные (формат интеграции другого банка) -> параметры register.do:
     #   amount -> amount; qrTtl -> sessionTimeoutSecs; redirectUrl -> returnUrl;
-    #   paymentPurpose -> description; остальные ключи -> jsonParams
+    #   paymentPurpose -> description; retailer -> merchantLogin (логин дочернего
+    #   мерчанта СБ, точка продаж); остальные ключи -> jsonParams
     #   (возвращаются в merchantOrderParams статуса заказа).
     payment: dict = {}
     if args.payment_json:
@@ -71,22 +72,34 @@ def main() -> int:
         amount = settings.amount
     return_url = str(payment.get("redirectUrl") or settings.return_url)
     description = str(payment.get("paymentPurpose") or args.description)
-    session_timeout = int(payment["qrTtl"]) if payment.get("qrTtl") is not None else None
+    # requestId -> orderNumber (номер заказа в системе Партнёра; сопоставление с
+    # регистром «СбпЗапрос»/выпиской). Приоритет у --order-number; если не задан —
+    # клиент сгенерирует uuid
+    order_number = args.order_number or (
+        str(payment["requestId"]) if payment.get("requestId") else None
+    )
+    # qrTtl — время жизни QR в минутах; sessionTimeoutSecs ПШ — в секундах (×60).
+    # 129600 мин = 90 дней = 7 776 000 сек — максимум для СБП
+    session_timeout = int(payment["qrTtl"]) * 60 if payment.get("qrTtl") is not None else None
+    # retailer (точка продаж) содержит логин дочернего мерчанта СБ (IVC_...) —
+    # уходит в merchantLogin напрямую; фолбэк — SB_MERCHANT_LOGIN из настроек
+    merchant_login = str(payment.get("retailer") or settings.merchant_login or "")
     extra_params = {
         key: str(value)
         for key, value in payment.items()
-        if key not in ("amount", "qrTtl", "redirectUrl", "paymentPurpose")
+        if key not in ("amount", "qrTtl", "redirectUrl", "paymentPurpose", "retailer")
     }
 
     try:
         response = client.register_sbp_qr(
             amount=amount,
             return_url=return_url,
-            order_number=args.order_number,
+            order_number=order_number,
             description=description,
             payment_service_ids=settings.payment_service_ids or None,
             extra_json_params=extra_params or None,
             session_timeout_secs=session_timeout,
+            merchant_login=merchant_login or None,
         )
     except SberGatewayError as exc:
         print(f"Ошибка регистрации заказа: {exc}", file=sys.stderr)

@@ -54,6 +54,7 @@ class SberClient:
         payment_service_ids: list[str] | None = None,
         extra_json_params: dict | None = None,
         session_timeout_secs: int | None = None,
+        merchant_login: str | None = None,
     ) -> dict:
         """Регистрирует заказ на оплату по СБП/УПК. Возвращает ответ шлюза.
 
@@ -86,6 +87,11 @@ class SberClient:
         }
         if session_timeout_secs is not None:
             payload["sessionTimeoutSecs"] = session_timeout_secs
+        if merchant_login:
+            # Логин дочернего мерчанта СБ (точка продаж): авторизация под родительским
+            # userName/паролем; merchantLogin указывает дочернего мерчанта. Спека:
+            # «Логин дочернего Партнёра (если используется)», ^[A-Za-z0-9-_.-]+$, <=30 симв.
+            payload["merchantLogin"] = merchant_login
         data = self._post(REGISTER_PATH, payload)
         error_code = str(data.get("errorCode", ""))
         if error_code != OK_CODE:
