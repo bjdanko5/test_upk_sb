@@ -9,10 +9,21 @@ https://github.com/bjdanko5/test_upk_sb
 
 ```javascript
 // @options: {"max_output_tokens": 800}
-const r = await tools.mcp__mempalace__palace_query({
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+async function q(args) {
+  try {
+    return await tools.mcp__mempalace__palace_query(args);
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (!/does not exist|not connected|disconnected/i.test(m)) throw e;
+    await sleep(15000); // сервер ещё стартует — один повтор
+    return await tools.mcp__mempalace__palace_query(args);
+  }
+}
+const r = await q({
   command: 'FIND "проект API СБП УПК статус" IN test_upk_sb LIMIT 8'
 });
-const kg = await tools.mcp__mempalace__palace_query({ command: 'KG test_upk_sb' });
+const kg = await q({ command: 'KG test_upk_sb' });
 return r?.content?.[0]?.text;
 ```
 
