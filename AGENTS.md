@@ -27,6 +27,9 @@ const kg = await q({ command: 'KG test_upk_sb' });
 return r?.content?.[0]?.text;
 ```
 
+Если codemode выдал `ReferenceError: tools is not defined` — выполни сначала
+минимальный блок `return await api();` (прогрев песочницы), затем повтори вызов.
+
 Память проекта (wing `test_upk_sb`, комнаты):
 - `project` — что за проект, пути, git, окружение
 - `api` — спецификация register.do / getOrderStatusExtended.do, поля, enums, sbpPayload
@@ -34,13 +37,37 @@ return r?.content?.[0]?.text;
 - `structure` — структура кода и запуск
 - `status` — текущий статус и следующие шаги
 
+Общие правила агента (стиль, tool priority, UTF-8, codemode, анти-цикл,
+memory-триггеры) — источник истины palace `agent/rules`; при необходимости
+загрузить тем же warm-start-хелпером `q`:
+`FIND "agent rules style tool priority encoding" IN agent/rules LIMIT 5` и `KG agent`.
+Зеркало операционно важного — в «Правилах» ниже (на случай недоступности palace).
+
 ## Правила
-- Ответы кратко, на русском.
-- UTF-8: явный `encoding='utf-8'`.
+- Ответы кратко, на русском; код только изменённых строк (лимит ~500 токенов).
+- UTF-8: явный `encoding='utf-8'`; кракозябры cp866/cp1251 в старых логах —
+  принимать как норму; один вызов на факт.
 - Поиск: palace (wing `test_upk_sb`) → LSP/AST → bash/rg.
-- Дневник агента: `palace_exec` c `target: "diary_write"`, `agent_name: "pi"`
-  ( wing `test_upk_sb` ).
+  - Decision tree: точечный вопрос (символы/типы) → LSP; массовый паттерн → AST;
+    не уверен → palace; пусто → bash/rg.
+  - Запрещено: bash+rg для типов; palace_query с точным символом;
+    lsp_diagnostics до type check.
+  - rg fallback: `rg --type py -g '!{.venv,__pycache__,.asgrep,.git}' "pattern"`.
+- Memory-триггеры: «из памяти», «что помнишь», «посмотри в память» (или похожее) —
+  НЕМЕДЛЕННО palace_query (FIND + KG) до LSP/AST/bash; не угадывать по контексту.
+- Дневник агента: `palace_exec` c `action: "diary_write"`, `agent_name: "pi"`
+  (wing `test_upk_sb`); чтение — `palace_query` c `target: "diary_read"`.
+- LSP: после правки .py — `sleep 2` через bash перед `lsp_diagnostics`.
+  После bash с перенаправлением удалять файлы `nul`, если созданы.
+- Codemode: первая строка `// @options`; фильтровать вывод перед return;
+  никогда не отменять; батчить независимые вызовы (`Promise.allSettled`).
+- Stop: LSP/palace ответили → отвечать; после palace максимум 1 read;
+  palace пуст → максимум 3 reads / 6 вызовов.
 - Не удалять файлы вне проекта без явной команды Бориса.
+- Код для `sbp_mq` (интеграция СБ, последующие этапы): логирование — только
+  собственной системой `sbp_mq` (`modules/logger_config.py`: `logger`,
+  `log_error_with_context`), `print` не использовать; стиль —
+  самодокументируемый код (Борис, 21.12.2026).
 - Если модель задана кастом-провайдером в `~/.pi/agent/models.json` и сервер
   поддерживает картинки (проверка: `GET /v1/models` → `architecture.input_modalities`
   содержит `image`), добавь в запись модели `"input": ["text", "image"]`.
