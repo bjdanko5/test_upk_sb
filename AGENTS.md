@@ -48,8 +48,9 @@ memory-триггеры) — источник истины palace `agent/rules`;
 - UTF-8: явный `encoding='utf-8'`; кракозябры cp866/cp1251 в старых логах —
   принимать как норму; один вызов на факт.
 - Поиск (tool priority): AST/asgrep → LSP → MemPalace (wing `test_upk_sb`) → bash/rg.
-  - Decision tree: точечный вопрос (символы/типы) → LSP; массовый паттерн → AST;
-    не уверен → palace; пусто → bash/rg.
+  - Decision tree: поиск кода / массовый паттерн / символы → AST (asgrep) [по умолчанию,
+    первым]; точные типы / определения / ссылки / диагностика → LSP; не уверен (память) →
+    MemPalace; пусто → bash/rg.
   - Запрещено: bash+rg для типов; palace_query с точным символом;
     lsp_diagnostics до type check.
   - rg fallback: `rg --type py -g '!{.venv,__pycache__,.asgrep,.git}' "pattern"`.
