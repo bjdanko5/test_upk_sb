@@ -15,6 +15,9 @@ venv/
 *.png
 qr_*.txt
 callback_sb_payload.json
+logs/
+*.log
+*.log.*
 dist/
 build/
 
