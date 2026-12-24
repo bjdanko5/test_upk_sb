@@ -24,6 +24,11 @@ class Settings:
     payment_service_ids: list[str] = field(default_factory=list)
     merchant_login: str = ""  # логин дочернего мерчанта СБ по умолчанию (для стенда) → merchantLogin
     ca_bundle: str | None = None
+    # SOAP 1С (WebLK) — эмуляция callback_sb → ProcessPayload (регистр СБПЗапрос)
+    soap_wsdl: str = ""  # шаблон WSDL с {base}: http://host/{base}/ws/WebLK?wsdl
+    soap_base: str = ""  # имя базы 1С (напр. zkh_azov)
+    soap_username: str = ""
+    soap_password: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -56,4 +61,8 @@ class Settings:
             payment_service_ids=ids,
             merchant_login=merchant_login,
             ca_bundle=ca_bundle,
+            soap_wsdl=os.getenv("SOAP_WSDL_URL", "").strip(),
+            soap_base=os.getenv("SOAP_BASE", "").strip(),
+            soap_username=os.getenv("SOAP_USERNAME", "").strip(),
+            soap_password=os.getenv("SOAP_PASSWORD", ""),
         )
