@@ -4,43 +4,70 @@
 (тестовая среда ecomtest.sberbank.ru). Репозиторий:
 https://github.com/bjdanko5/test_upk_sb
 
-**ПЕРВОЕ ДЕЙСТВИЕ В СЕССИИ:** выполни warm-start из MemPalace (wing `test_upk_sb`),
-молча, одним codemode-блоком:
+**ПЕРВОЕ ДЕЙСТВИЕ В СЕССИИ:** выполни блок `Warm-start` ниже, прежде чем отвечать на любой запрос.
 
+## Warm-start (молча, один codemode-блок)
 ```javascript
-// @options: {"max_output_tokens": 800}
-const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
-async function q(args) {
-  try {
-    return await tools.mcp__mempalace__palace_query(args);
-  } catch (e) {
-    const m = String((e && e.message) || e);
-    if (!/does not exist|not connected|disconnected/i.test(m)) throw e;
-    await sleep(15000); // сервер ещё стартует — один повтор
-    return await tools.mcp__mempalace__palace_query(args);
-  }
-}
-const r = await q({
-  command: 'FIND "проект API СБП УПК статус" IN test_upk_sb LIMIT 8'
-});
-const kg = await q({ command: 'KG test_upk_sb' });
-return r?.content?.[0]?.text;
+// @options: {"max_output_tokens": 600}
+const [rules, kg] = await Promise.all([
+  tools.mcp__mempalace__palace_query({
+    command: 'FIND "agent rules style tool priority encoding" IN agent/rules LIMIT 5'
+  }),
+  tools.mcp__mempalace__palace_query({
+    command: 'KG agent'
+  })
+]);
+
+const hits = rules?.content?.[0]?.text ? JSON.parse(rules.content[0].text)?.results : [];
+const facts = kg?.content?.[0]?.text ? JSON.parse(kg.content[0].text)?.facts : [];
+
+return {
+  rules: hits.map(h => h.text),
+  facts: facts.map(f => `${f.predicate} -> ${f.object}`)
+};
 ```
 
 Если codemode выдал `ReferenceError: tools is not defined` — выполни сначала
 минимальный блок `return await api();` (прогрев песочницы), затем повтори вызов.
 
-Память проекта (wing `test_upk_sb`, комнаты):
-- `project` — что за проект, пути, git, окружение
-- `api` — спецификация register.do / getOrderStatusExtended.do, поля, enums, sbpPayload
-- `testing` — тестовая среда СБП/ЦР, sandbox-pay.ru, ограничения
-- `structure` — структура кода и запуск
-- `status` — текущий статус и следующие шаги
+### Память — MemPalace MCP (light-режим, сервер 192.168.10.217)
+
+Единый контракт памяти для всех проектов на 192.168.10.130 (синхронизирован 24.12.2026).
+MCP `mempalace` (`~/.pi/agent/mcp.json`) запускает `mempalace-light-mcp` по ssh `p217` —
+единый palace для всех проектов. Локальный mempalace НЕ используется (локальная база
+очищена 24.12.2026): CLI `mempalace mine/sync` не запускать — только MCP-инструменты.
+
+**Запросы** (codemode, фильтрация вывода перед return):
+- Поиск: `palace_query({ command: 'FIND "<запрос>" IN <WING> LIMIT 5' })`
+- Граф: `palace_query({ command: 'KG <сущность>' })`
+- Статус / комнаты: `palace_query({ command: 'STATUS' })`, `palace_query({ target: 'rooms' })`
+
+**Дневник агента** (`agent_name: "pi"`; синтаксис проверен живьём 24.12.2026):
+- Последние записи: `palace_query({ target: 'diary_read', agent_name: 'pi', last_n: 5 })`
+- По запросу: `palace_query({ target: 'diary_read', agent_name: 'pi', query: '<запрос>' })`
+- Запись (первые 60 символов латиницей): `palace_exec({ action: 'diary_write', agent_name: 'pi', topic: '<тема>', entry: '<текст>' })`
+- НЕ `diary_search` — этот target даёт ошибку «unknown target».
+- Итоги сессий записываются в дневник (room `diary`).
+
+**Граф знаний** — запись только через `palace_exec`:
+- `kg_add` идемпотентен (дубль = no-op), `kg_supersede`, `kg_invalidate`;
+  drawer'ы — `add_drawer` / `update_drawer` / `delete_drawer`.
+- Значения subject/predicate/object — не длиннее 128 символов (`MAX_NAME_LENGTH`).
+- Массовые drawer'ы (исходники/доки) обновлять точечно через `palace_exec` при
+  изменении файлов; `mempalace mine` не использовать (на p217 нет чекаута проектов).
+
+**Параметры проекта:**
+- wing: `test_upk_sb`; `agent_name: "pi"`
+- комнаты: project, api, testing, structure, status, merchants
+  (`project` — что за проект, пути, git, окружение; `api` — спецификация register.do /
+  getOrderStatusExtended.do, поля, enums, sbpPayload; `testing` — тестовая среда СБП/ЦР,
+  sandbox-pay.ru, ограничения; `structure` — структура кода и запуск; `status` — текущий
+  статус и следующие шаги)
+- контекст проекта: `FIND "проект API СБП УПК статус" IN test_upk_sb LIMIT 8` + `KG test_upk_sb`
+- репозиторий: https://github.com/bjdanko5/test_upk_sb
 
 Общие правила агента (стиль, tool priority, UTF-8, codemode, анти-цикл,
-memory-триггеры) — источник истины palace `agent/rules`; при необходимости
-загрузить тем же warm-start-хелпером `q`:
-`FIND "agent rules style tool priority encoding" IN agent/rules LIMIT 5` и `KG agent`.
+memory-триггеры) — источник истины palace `agent/rules` (загружается Warm-start'ом выше);
 Зеркало операционно важного — в «Правилах» ниже (на случай недоступности palace).
 
 ## Правила
@@ -56,8 +83,6 @@ memory-триггеры) — источник истины palace `agent/rules`;
   - rg fallback: `rg --type py -g '!{.venv,__pycache__,.asgrep,.git}' "pattern"`.
 - Memory-триггеры: «из памяти», «что помнишь», «посмотри в память» (или похожее) —
   НЕМЕДЛЕННО palace_query (FIND + KG) до LSP/AST/bash; не угадывать по контексту.
-- Дневник агента: `palace_exec` c `action: "diary_write"`, `agent_name: "pi"`
-  (wing `test_upk_sb`); чтение — `palace_query` c `target: "diary_read"`.
 - LSP: после правки .py — `sleep 2` через bash перед `lsp_diagnostics`.
   После bash с перенаправлением удалять файлы `nul`, если созданы.
 - Codemode: первая строка `// @options`; фильтровать вывод перед return;
