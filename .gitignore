@@ -15,6 +15,7 @@ venv/
 *.png
 qr_*.txt
 callback_sb_payload.json
+payment_*.json
 logs/
 *.log
 *.log.*
